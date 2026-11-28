@@ -23,6 +23,7 @@ var ai_output: RichTextLabel
 var ai_input: LineEdit
 var ai_status: Label
 var ai_send: Button
+var ai_transcript := ""
 
 func _ready() -> void:
     sim = SimulatorScript.new()
@@ -336,7 +337,7 @@ func _build_ai() -> void:
     ai_output.scroll_active = true
     ai_output.custom_minimum_size.y = 210
     ai_output.add_theme_color_override("default_color", CREAM)
-    ai_output.text = "[color=#e4bd79]Le narrateur[/color]\nLe monde d'Asteria attend tes décisions. Que souhaites-tu faire ?"
+    ai_output.text = ai_transcript if not ai_transcript.is_empty() else "[color=#e4bd79]Le narrateur[/color]\nLe monde d'Asteria attend tes décisions. Que souhaites-tu faire ?"
     chat.add_child(ai_output)
     var prompt_card := _panel()
     page.add_child(prompt_card)
@@ -362,7 +363,7 @@ func _build_ai() -> void:
 
 func _load_ai() -> void:
     ai_send.disabled = true
-    var err: Error = await local_ai.load_local_model()
+    var err: Error = local_ai.load_local_model()
     ai_send.disabled = false
     if err != OK:
         _on_ai_status("IA indisponible : vérifie que le modèle et le moteur natif sont présents.")
@@ -372,7 +373,8 @@ func _send_to_ai() -> void:
         return
     var prompt := ai_input.text.strip_edges()
     ai_input.clear()
-    ai_output.append_text("\n\n[color=#e4bd79]Toi[/color]\n" + prompt + "\n\n[color=#e4bd79]Le narrateur[/color]\n")
+    ai_transcript += "\n\n[color=#e4bd79]Toi[/color]\n" + prompt + "\n\n[color=#e4bd79]Le narrateur[/color]\n"
+    ai_output.text = ai_transcript
     ai_send.disabled = true
     var world_state := "%s. Date : %s. Énergie : %d/100. Santé : %d/100. Argent : %d. Niveau : %d. Réputation : %d. Inventaire : %s. Personnes connues : %s. Derniers événements : %s" % [sim.location, sim.clock_text(), sim.energy, sim.health, sim.money, sim.level, sim.reputation, ", ".join(sim.inventory), ", ".join(sim.known_people), " | ".join(sim.history.slice(0, 3))]
     var err: Error = local_ai.generate(prompt, world_state)
@@ -387,8 +389,9 @@ func _on_ai_status(message: String) -> void:
         ai_send.disabled = local_ai.busy
 
 func _on_ai_answer(answer: String) -> void:
+    ai_transcript += answer + "\n"
     if is_instance_valid(ai_output):
-        ai_output.append_text(answer + "\n")
+        ai_output.text = ai_transcript
     if is_instance_valid(ai_send):
         ai_send.disabled = false
     sim.add_story("Narration : " + answer)
