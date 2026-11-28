@@ -1,144 +1,179 @@
-extends Node2D
+extends Control
 
-const WorldScript = preload("res://scripts/world.gd")
-const PlayerScript = preload("res://scripts/player.gd")
-const EnemyScript = preload("res://scripts/enemy.gd")
-const JoystickScript = preload("res://scripts/virtual_joystick.gd")
-
-var player
-var joystick
-var health_bar: ProgressBar
-var message_label: Label
-var save_path := "user://savegame.cfg"
+const SimulatorScript = preload("res://scripts/life_simulator.gd")
+var sim
+var clock_label: Label
+var stats_label: Label
+var location_label: Label
+var story_box: RichTextLabel
+var action_input: LineEdit
+var energy_bar: ProgressBar
 
 func _ready() -> void:
-    var world = Node2D.new()
-    world.set_script(WorldScript)
-    add_child(world)
-    world.z_index = -10
+    sim = SimulatorScript.new()
+    add_child(sim)
+    sim.state_changed.connect(_refresh)
+    sim.story_added.connect(_on_story)
+    _build_interface()
+    if not sim.load_game():
+        sim.add_story("Ton histoire commence. Tu es un jeune habitant d'un monde immense où chaque décision peut ouvrir une nouvelle voie.")
+    _refresh()
 
-    player = CharacterBody2D.new()
-    player.set_script(PlayerScript)
-    player.position = Vector2(470, 760)
-    var collision := CollisionShape2D.new()
-    var shape := CircleShape2D.new()
-    shape.radius = 13.0
-    collision.shape = shape
-    player.add_child(collision)
-    add_child(player)
-    player.health_changed.connect(_on_health_changed)
+func _build_interface() -> void:
+    var bg := ColorRect.new()
+    bg.color = Color("#101827")
+    bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    add_child(bg)
+    var margin := MarginContainer.new()
+    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    margin.add_theme_constant_override("margin_left", 14)
+    margin.add_theme_constant_override("margin_right", 14)
+    margin.add_theme_constant_override("margin_top", 14)
+    margin.add_theme_constant_override("margin_bottom", 14)
+    add_child(margin)
+    var root := VBoxContainer.new()
+    root.add_theme_constant_override("separation", 10)
+    margin.add_child(root)
 
-    var enemy = CharacterBody2D.new()
-    enemy.set_script(EnemyScript)
-    enemy.position = Vector2(690, 740)
-    enemy.target = player
-    var enemy_collision := CollisionShape2D.new()
-    var enemy_shape := CircleShape2D.new()
-    enemy_shape.radius = 15.0
-    enemy_collision.shape = enemy_shape
-    enemy.add_child(enemy_collision)
-    add_child(enemy)
-
-    var camera := Camera2D.new()
-    camera.position_smoothing_enabled = true
-    camera.position_smoothing_speed = 5.0
-    camera.limit_left = 0
-    camera.limit_top = 0
-    camera.limit_right = 2400
-    camera.limit_bottom = 1600
-    player.add_child(camera)
-    camera.make_current()
-
-    _build_ui()
-    _load_game()
-    message_label.text = "Forêt d'Éveil — approche du monstre et attaque !"
-
-func _build_ui() -> void:
-    var layer := CanvasLayer.new()
-    add_child(layer)
-
-    var top := PanelContainer.new()
-    top.position = Vector2(18, 16)
-    top.custom_minimum_size = Vector2(230, 64)
-    top.size = Vector2(230, 64)
-    layer.add_child(top)
-    var top_box := VBoxContainer.new()
-    top.add_child(top_box)
     var title := Label.new()
-    title.text = "AVENTURE  •  NIVEAU 1"
-    top_box.add_child(title)
-    health_bar = ProgressBar.new()
-    health_bar.custom_minimum_size = Vector2(205, 18)
-    health_bar.max_value = 100
-    health_bar.value = 100
-    health_bar.show_percentage = false
-    top_box.add_child(health_bar)
+    title.text = "ANIME WORLD"
+    title.add_theme_font_size_override("font_size", 27)
+    title.add_theme_color_override("font_color", Color("#f2c879"))
+    root.add_child(title)
+    clock_label = Label.new()
+    clock_label.add_theme_color_override("font_color", Color("#b8c7df"))
+    root.add_child(clock_label)
 
-    joystick = Control.new()
-    joystick.set_script(JoystickScript)
-    joystick.anchor_left = 0.0
-    joystick.anchor_top = 1.0
-    joystick.anchor_right = 0.0
-    joystick.anchor_bottom = 1.0
-    joystick.position = Vector2(25, -175)
-    joystick.custom_minimum_size = Vector2(150, 150)
-    joystick.size = Vector2(150, 150)
-    layer.add_child(joystick)
+    var status := PanelContainer.new()
+    status.add_theme_stylebox_override("panel", _panel_style("#202d42"))
+    root.add_child(status)
+    var status_col := VBoxContainer.new()
+    status.add_child(status_col)
+    stats_label = Label.new()
+    stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    stats_label.add_theme_color_override("font_color", Color("#f1f4fa"))
+    status_col.add_child(stats_label)
+    energy_bar = ProgressBar.new()
+    energy_bar.max_value = 100
+    energy_bar.show_percentage = false
+    energy_bar.custom_minimum_size.y = 12
+    status_col.add_child(energy_bar)
 
-    var attack_button := Button.new()
-    attack_button.text = "ATTAQUE"
-    attack_button.custom_minimum_size = Vector2(112, 72)
-    attack_button.size = Vector2(112, 72)
-    attack_button.anchor_left = 1.0
-    attack_button.anchor_top = 1.0
-    attack_button.anchor_right = 1.0
-    attack_button.anchor_bottom = 1.0
-    attack_button.position = Vector2(-145, -112)
-    layer.add_child(attack_button)
-    attack_button.pressed.connect(player.attack)
+    var scene := PanelContainer.new()
+    scene.custom_minimum_size.y = 116
+    scene.add_theme_stylebox_override("panel", _panel_style("#293e50"))
+    root.add_child(scene)
+    var scene_col := VBoxContainer.new()
+    scene.add_child(scene_col)
+    var scene_title := Label.new()
+    scene_title.text = "✦  SCÈNE ACTUELLE"
+    scene_title.add_theme_color_override("font_color", Color("#f2c879"))
+    scene_col.add_child(scene_title)
+    location_label = Label.new()
+    location_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    location_label.add_theme_color_override("font_color", Color("#ffffff"))
+    scene_col.add_child(location_label)
+    var hint := Label.new()
+    hint.text = "Illustrations et portraits seront ajoutés à cette scène."
+    hint.add_theme_font_size_override("font_size", 11)
+    hint.add_theme_color_override("font_color", Color("#a9b7ca"))
+    scene_col.add_child(hint)
 
+    var story_title := Label.new()
+    story_title.text = "JOURNAL DE TON HISTOIRE"
+    story_title.add_theme_color_override("font_color", Color("#f2c879"))
+    root.add_child(story_title)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.custom_minimum_size.y = 180
+    root.add_child(scroll)
+    story_box = RichTextLabel.new()
+    story_box.bbcode_enabled = true
+    story_box.fit_content = true
+    story_box.scroll_active = false
+    story_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    story_box.add_theme_color_override("default_color", Color("#e1e8f2"))
+    scroll.add_child(story_box)
+
+    var actions_title := Label.new()
+    actions_title.text = "QUE VEUX-TU FAIRE ?"
+    actions_title.add_theme_color_override("font_color", Color("#f2c879"))
+    root.add_child(actions_title)
+    var grid := GridContainer.new()
+    grid.columns = 3
+    grid.add_theme_constant_override("h_separation", 6)
+    grid.add_theme_constant_override("v_separation", 6)
+    root.add_child(grid)
+    _add_action(grid, "Étudier", "étudier")
+    _add_action(grid, "S'entraîner", "s'entraîner")
+    _add_action(grid, "Explorer", "explorer la région")
+    _add_action(grid, "Parler", "parler à Mira")
+    _add_action(grid, "Mission", "chercher une mission")
+    _add_action(grid, "Dormir", "dormir")
+
+    action_input = LineEdit.new()
+    action_input.placeholder_text = "Écris librement ton action..."
+    action_input.custom_minimum_size.y = 46
+    root.add_child(action_input)
+    action_input.text_submitted.connect(_submit_custom)
+    var bottom := HBoxContainer.new()
+    root.add_child(bottom)
+    var do_button := Button.new()
+    do_button.text = "Effectuer l'action"
+    do_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    do_button.pressed.connect(func(): _submit_custom(action_input.text))
+    bottom.add_child(do_button)
     var save_button := Button.new()
     save_button.text = "Sauvegarder"
-    save_button.custom_minimum_size = Vector2(112, 42)
-    save_button.size = Vector2(112, 42)
-    save_button.anchor_left = 1.0
-    save_button.anchor_right = 1.0
-    save_button.position = Vector2(-135, 18)
-    layer.add_child(save_button)
-    save_button.pressed.connect(_save_game)
+    save_button.pressed.connect(_save)
+    bottom.add_child(save_button)
 
-    message_label = Label.new()
-    message_label.position = Vector2(270, 20)
-    message_label.add_theme_color_override("font_color", Color("#fff4d6"))
-    layer.add_child(message_label)
+func _add_action(parent: GridContainer, label: String, action: String) -> void:
+    var button := Button.new()
+    button.text = label
+    button.custom_minimum_size = Vector2(0, 42)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.pressed.connect(func(): sim.perform(action))
+    parent.add_child(button)
 
-func _process(_delta: float) -> void:
-    if is_instance_valid(player) and is_instance_valid(joystick):
-        player.input_direction = joystick.value
+func _submit_custom(value: String) -> void:
+    if value.strip_edges().is_empty():
+        return
+    sim.perform(value)
+    action_input.clear()
 
-func _on_health_changed(current: int, maximum: int) -> void:
-    if is_instance_valid(health_bar):
-        health_bar.max_value = maximum
-        health_bar.value = current
+func _on_story(_text: String) -> void:
+    _refresh()
 
-func _save_game() -> void:
-    var config := ConfigFile.new()
-    config.set_value("player", "x", player.global_position.x)
-    config.set_value("player", "y", player.global_position.y)
-    config.set_value("player", "health", player.health)
-    var error := config.save(save_path)
-    message_label.text = "Sauvegarde effectuée !" if error == OK else "Erreur de sauvegarde."
+func _refresh() -> void:
+    if not is_instance_valid(clock_label):
+        return
+    clock_label.text = sim.clock_text()
+    stats_label.text = "%s  •  Âge %d  •  Niveau %d  •  XP %d\nPV %d/100  •  Énergie %d/100  •  Argent %d pièces\nForce %d  •  Intelligence %d  •  Agilité %d  •  Réputation %d" % [sim.player_name, sim.age, sim.level, sim.xp, sim.health, sim.energy, sim.money, sim.strength, sim.intelligence, sim.agility, sim.reputation]
+    energy_bar.value = sim.energy
+    location_label.text = "Tu te trouves à : %s\nObjectif actuel : %s" % [sim.location, sim.current_goal]
+    var lines := ""
+    for entry in sim.history:
+        lines += "[color=#f2c879]%s[/color]\n\n" % entry
+    story_box.text = lines
 
-func _load_game() -> void:
-    var config := ConfigFile.new()
-    if config.load(save_path) == OK:
-        player.global_position = Vector2(
-            config.get_value("player", "x", 470.0),
-            config.get_value("player", "y", 760.0)
-        )
-        player.health = int(config.get_value("player", "health", 100))
-        player.health_changed.emit(player.health, 100)
+func _save() -> void:
+    sim.save_game()
+    clock_label.text = sim.clock_text() + "  •  Sauvegarde locale effectuée"
+
+func _panel_style(color_hex: String) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(color_hex)
+    style.corner_radius_top_left = 10
+    style.corner_radius_top_right = 10
+    style.corner_radius_bottom_left = 10
+    style.corner_radius_bottom_right = 10
+    style.content_margin_left = 10
+    style.content_margin_right = 10
+    style.content_margin_top = 8
+    style.content_margin_bottom = 8
+    return style
 
 func _notification(what: int) -> void:
-    if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(player):
-        _save_game()
+    if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(sim):
+        sim.save_game()
