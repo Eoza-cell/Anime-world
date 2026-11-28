@@ -1,29 +1,23 @@
-# Anime World — Prototype 0.1
+# ANIME WORLD — Simulateur de vie anime (prototype 0.2)
 
-Prototype Godot 4 d'un RPG 2D hors ligne.
+Anime World devient un simulateur de vie et d'aventure textuel, illustré progressivement, jouable hors ligne.
 
-## Contenu
-- Déplacement avec joystick virtuel (tactile et souris)
-- Caméra qui suit le joueur
-- Monde de démonstration avec sentier et arbres
-- Ennemi qui poursuit le joueur et peut infliger des dégâts
-- Attaque au bouton
-- Barre de vie
-- Sauvegarde locale
+## Nouvelle direction
+- Monde de fantasy original, progression libre et décisions personnelles.
+- Narration chronologique : chaque action fait avancer l'horloge du jeu.
+- Durées différentes : discuter (20 min), manger (30 min), étudier ou s'entraîner (2 h), mission (4 h), voyage (3 h), dormir (8 h).
+- Évolution quotidienne : récupération, événements et occasions générés localement.
+- Caractéristiques, expérience, niveaux, argent, réputation, inventaire et personnages rencontrés.
+- Champ d'action libre avec interprétation locale par mots-clés, sans serveur ni IA en ligne.
+- Sauvegarde locale automatique à la fermeture et bouton de sauvegarde.
 
-## Compiler automatiquement un APK avec GitHub Actions
+## Tester sur Android
+1. Ouvrir **Actions** dans le dépôt.
+2. Sélectionner **Build Anime World APK**.
+3. Attendre la fin de la compilation, puis télécharger l'artefact `AnimeWorld-Android-APK`.
+4. Décompresser l'archive et installer `Android/AnimeWorld-debug.apk`.
 
-1. Ouvrir l'onglet **Actions** du dépôt.
-2. Choisir **Build Anime World APK**, puis **Run workflow**. Un envoi sur `main` déclenche aussi une compilation.
-3. Attendre la fin du workflow. Si la compilation réussit, ouvrir son exécution et télécharger l'artefact `AnimeWorld-Android-APK`.
-4. Décompresser l'artefact et installer `AnimeWorld-debug.apk` sur le téléphone.
+## État du prototype
+Cette version met en place la boucle de simulation et l'interface textuelle tactile. Les actions libres sont interprétées par des règles locales simples : ce n'est pas encore un modèle de langage hors ligne. Les illustrations originales, portraits, relations approfondies, carte du monde et systèmes de factions sont les prochaines étapes. Le résultat doit encore être testé sur un vrai téléphone.
 
-Le workflow utilise Godot 4.3, les modèles d'export correspondants, Android SDK et l'action GitHub `firebelley/godot-export`. Il produit un APK de débogage pour les essais, pas une version signée pour une publication sur Play Store.
-
-## Ouvrir localement
-1. Décompresser le projet.
-2. Ouvrir Godot 4.3 ou une version compatible et importer `project.godot`.
-3. Lancer le projet avec Play.
-
-## Limites de cette première version
-Les personnages sont dessinés provisoirement par code : ce ne sont pas encore des sprites manhua animés. Le monde est une zone de test, pas encore un continent complet. Les collisions du décor, les menus complets, les quêtes et les animations seront ajoutés dans les prochaines versions.
+Projet Godot 4.3. Aucun compte, serveur ou accès Internet n'est requis pendant le jeu.
