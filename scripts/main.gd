@@ -1,295 +1,429 @@
 extends Control
 
 const SimulatorScript = preload("res://scripts/life_simulator.gd")
-var sim
-var clock_label: Label
-var stats_label: Label
-var location_label: Label
-var story_box: RichTextLabel
-var action_input: LineEdit
-var energy_bar: ProgressBar
-var story_scroll: ScrollContainer
+const HERO_TEXTURE = preload("res://assets/hero.webp")
+const GOLD = Color("#e4bd79")
+const CREAM = Color("#f1e8d9")
+const MUTED = Color("#a99b89")
+const BG = Color("#0c1019")
+const PANEL = Color("#171e2b")
+const PANEL_2 = Color("#202b3b")
 
-const GOLD := "#d8ad68"
-const TEXT := "#eee4d2"
-const MUTED := "#aa9b86"
-const PANEL := "#211c19"
-const PANEL_LIGHT := "#30251e"
+var sim
+var page: VBoxContainer
+var page_title: Label
+var clock_label: Label
+var active_tab := "Accueil"
+var hero_art: TextureRect
+var action_input: LineEdit
+var toast_label: Label
 
 func _ready() -> void:
     sim = SimulatorScript.new()
     add_child(sim)
     sim.state_changed.connect(_refresh)
     sim.story_added.connect(_on_story)
-    _build_interface()
+    _build_shell()
     if not sim.load_game():
-        sim.add_story("Le vent traverse les ruelles du village. Au-delà des montagnes, des royaumes entiers attendent d'être découverts. Ton histoire commence aujourd'hui.")
+        sim.add_story("Le soleil se lève sur le continent d'Asteria. Des royaumes prospèrent, des guildes recrutent et des secrets attendent d'être découverts. Ton histoire commence.")
+    _show_tab("Accueil")
     _refresh()
 
-func _build_interface() -> void:
+func _build_shell() -> void:
     var bg := ColorRect.new()
-    bg.color = Color("#100e0d")
+    bg.color = BG
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(bg)
 
-    var root_margin := MarginContainer.new()
-    root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    root_margin.add_theme_constant_override("margin_left", 13)
-    root_margin.add_theme_constant_override("margin_right", 13)
-    root_margin.add_theme_constant_override("margin_top", 12)
-    root_margin.add_theme_constant_override("margin_bottom", 12)
-    add_child(root_margin)
+    var glow := ColorRect.new()
+    glow.color = Color(0.12, 0.2, 0.32, 0.18)
+    glow.position = Vector2(-90, -100)
+    glow.size = Vector2(420, 330)
+    glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(glow)
 
-    var root := VBoxContainer.new()
-    root.add_theme_constant_override("separation", 8)
-    root_margin.add_child(root)
+    var margin := MarginContainer.new()
+    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    margin.add_theme_constant_override("margin_left", 14)
+    margin.add_theme_constant_override("margin_right", 14)
+    margin.add_theme_constant_override("margin_top", 12)
+    margin.add_theme_constant_override("margin_bottom", 10)
+    add_child(margin)
+
+    var shell := VBoxContainer.new()
+    shell.add_theme_constant_override("separation", 9)
+    margin.add_child(shell)
 
     var header := HBoxContainer.new()
-    root.add_child(header)
+    shell.add_child(header)
     var brand := VBoxContainer.new()
     brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     header.add_child(brand)
-    var title := Label.new()
-    title.text = "ANIME WORLD"
-    title.add_theme_font_size_override("font_size", 25)
-    title.add_theme_color_override("font_color", Color(GOLD))
-    brand.add_child(title)
+    var logo := Label.new()
+    logo.text = "ANIME WORLD"
+    logo.add_theme_font_size_override("font_size", 25)
+    logo.add_theme_color_override("font_color", GOLD)
+    brand.add_child(logo)
     var subtitle := Label.new()
-    subtitle.text = "CHRONIQUES D'UN MONDE VIVANT"
+    subtitle.text = "LIVE YOUR OWN ANIME STORY"
     subtitle.add_theme_font_size_override("font_size", 9)
-    subtitle.add_theme_color_override("font_color", Color(MUTED))
+    subtitle.add_theme_color_override("font_color", MUTED)
     brand.add_child(subtitle)
-    var save_button := Button.new()
-    save_button.text = "✧"
-    save_button.custom_minimum_size = Vector2(44, 44)
-    save_button.tooltip_text = "Sauvegarder la partie"
-    save_button.pressed.connect(_save)
-    _style_button(save_button, true)
-    header.add_child(save_button)
+    var save := Button.new()
+    save.text = "保存"
+    save.custom_minimum_size = Vector2(58, 42)
+    _style_button(save, true)
+    save.pressed.connect(_save)
+    header.add_child(save)
 
-    var divider := ColorRect.new()
-    divider.color = Color("#80603b")
-    divider.custom_minimum_size.y = 1
-    root.add_child(divider)
-
-    var time_card := PanelContainer.new()
-    time_card.add_theme_stylebox_override("panel", _panel_style("#2a211b", "#725332"))
-    root.add_child(time_card)
+    var time_panel := _panel()
+    shell.add_child(time_panel)
     var time_row := HBoxContainer.new()
-    time_card.add_child(time_row)
-    var time_col := VBoxContainer.new()
-    time_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    time_row.add_child(time_col)
+    time_panel.add_child(time_row)
     var time_caption := Label.new()
-    time_caption.text = "CALENDRIER DU MONDE"
-    time_caption.add_theme_font_size_override("font_size", 9)
-    time_caption.add_theme_color_override("font_color", Color(MUTED))
-    time_col.add_child(time_caption)
+    time_caption.text = "MONDE"
+    time_caption.add_theme_font_size_override("font_size", 10)
+    time_caption.add_theme_color_override("font_color", MUTED)
+    time_row.add_child(time_caption)
     clock_label = Label.new()
-    clock_label.add_theme_font_size_override("font_size", 17)
-    clock_label.add_theme_color_override("font_color", Color(GOLD))
-    time_col.add_child(clock_label)
-    var season := Label.new()
-    season.text = "MONDE HORS LIGNE  •  TEMPS DYNAMIQUE"
-    season.add_theme_font_size_override("font_size", 9)
-    season.add_theme_color_override("font_color", Color("#b5a38b"))
-    time_row.add_child(season)
+    clock_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    clock_label.add_theme_font_size_override("font_size", 14)
+    clock_label.add_theme_color_override("font_color", GOLD)
+    time_row.add_child(clock_label)
+    var offline := Label.new()
+    offline.text = "● OFFLINE"
+    offline.add_theme_font_size_override("font_size", 9)
+    offline.add_theme_color_override("font_color", Color("#9abf9c"))
+    time_row.add_child(offline)
 
-    var status_card := PanelContainer.new()
-    status_card.add_theme_stylebox_override("panel", _panel_style(PANEL, "#55402b"))
-    root.add_child(status_card)
-    var status_col := VBoxContainer.new()
-    status_col.add_theme_constant_override("separation", 5)
-    status_card.add_child(status_col)
-    stats_label = Label.new()
-    stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    stats_label.add_theme_font_size_override("font_size", 12)
-    stats_label.add_theme_color_override("font_color", Color(TEXT))
-    status_col.add_child(stats_label)
-    energy_bar = ProgressBar.new()
-    energy_bar.max_value = 100
-    energy_bar.show_percentage = false
-    energy_bar.custom_minimum_size.y = 7
-    energy_bar.add_theme_stylebox_override("background", _bar_style("#44382d"))
-    energy_bar.add_theme_stylebox_override("fill", _bar_style("#c28e4d"))
-    status_col.add_child(energy_bar)
+    page_title = Label.new()
+    page_title.add_theme_font_size_override("font_size", 15)
+    page_title.add_theme_color_override("font_color", CREAM)
+    shell.add_child(page_title)
 
-    var scene_card := PanelContainer.new()
-    scene_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    scene_card.custom_minimum_size.y = 110
-    scene_card.add_theme_stylebox_override("panel", _scene_style())
-    root.add_child(scene_card)
-    var scene_col := VBoxContainer.new()
-    scene_col.add_theme_constant_override("separation", 5)
-    scene_card.add_child(scene_col)
-    var scene_tag := Label.new()
-    scene_tag.text = "✦  LIEU & SITUATION"
-    scene_tag.add_theme_font_size_override("font_size", 10)
-    scene_tag.add_theme_color_override("font_color", Color(GOLD))
-    scene_col.add_child(scene_tag)
-    location_label = Label.new()
-    location_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    location_label.add_theme_font_size_override("font_size", 13)
-    location_label.add_theme_color_override("font_color", Color(TEXT))
-    scene_col.add_child(location_label)
-    var art_note := Label.new()
-    art_note.text = "Les décors illustrés et portraits narratifs seront intégrés à cette scène."
-    art_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    art_note.add_theme_font_size_override("font_size", 9)
-    art_note.add_theme_color_override("font_color", Color(MUTED))
-    scene_col.add_child(art_note)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    shell.add_child(scroll)
+    page = VBoxContainer.new()
+    page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page.add_theme_constant_override("separation", 10)
+    scroll.add_child(page)
 
-    var journal_header := HBoxContainer.new()
-    root.add_child(journal_header)
-    var journal_title := Label.new()
-    journal_title.text = "JOURNAL DE TON HISTOIRE"
-    journal_title.add_theme_font_size_override("font_size", 11)
-    journal_title.add_theme_color_override("font_color", Color(GOLD))
-    journal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    journal_header.add_child(journal_title)
-    var offline_tag := Label.new()
-    offline_tag.text = "● LOCAL"
-    offline_tag.add_theme_font_size_override("font_size", 9)
-    offline_tag.add_theme_color_override("font_color", Color("#a5a17a"))
-    journal_header.add_child(offline_tag)
+    var nav := HBoxContainer.new()
+    nav.add_theme_constant_override("separation", 5)
+    shell.add_child(nav)
+    for tab in ["Accueil", "Personnage", "Monde", "Journal"]:
+        var b := Button.new()
+        b.text = tab
+        b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        b.custom_minimum_size.y = 44
+        _style_button(b, false)
+        b.pressed.connect(_show_tab.bind(tab))
+        nav.add_child(b)
 
-    story_scroll = ScrollContainer.new()
-    story_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    story_scroll.custom_minimum_size.y = 115
-    root.add_child(story_scroll)
-    var story_panel := PanelContainer.new()
-    story_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    story_panel.add_theme_stylebox_override("panel", _panel_style("#191614", "#45372a"))
-    story_scroll.add_child(story_panel)
-    story_box = RichTextLabel.new()
-    story_box.bbcode_enabled = true
-    story_box.fit_content = true
-    story_box.scroll_active = false
-    story_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    story_box.custom_minimum_size.x = 450
-    story_box.add_theme_font_size_override("normal_font_size", 12)
-    story_box.add_theme_color_override("default_color", Color(TEXT))
-    story_panel.add_child(story_box)
+    toast_label = Label.new()
+    toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    toast_label.add_theme_font_size_override("font_size", 10)
+    toast_label.add_theme_color_override("font_color", GOLD)
+    shell.add_child(toast_label)
 
-    var action_title := Label.new()
-    action_title.text = "CHOISIS TA PROCHAINE ACTION"
-    action_title.add_theme_font_size_override("font_size", 11)
-    action_title.add_theme_color_override("font_color", Color(GOLD))
-    root.add_child(action_title)
+func _show_tab(tab: String) -> void:
+    active_tab = tab
+    page_title.text = tab.to_upper()
+    for child in page.get_children():
+        child.queue_free()
+    match tab:
+        "Accueil":
+            _build_home()
+        "Personnage":
+            _build_character()
+        "Monde":
+            _build_world()
+        "Journal":
+            _build_journal()
 
+func _build_home() -> void:
+    var hero_card := _panel(PANEL_2)
+    page.add_child(hero_card)
+    var hero_row := HBoxContainer.new()
+    hero_row.add_theme_constant_override("separation", 12)
+    hero_card.add_child(hero_row)
+
+    hero_art = TextureRect.new()
+    hero_art.texture = HERO_TEXTURE
+    hero_art.custom_minimum_size = Vector2(118, 174)
+    hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    hero_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    hero_row.add_child(hero_art)
+    _animate_hero()
+
+    var info := VBoxContainer.new()
+    info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    info.add_theme_constant_override("separation", 5)
+    hero_row.add_child(info)
+    var name := Label.new()
+    name.text = sim.player_name
+    name.add_theme_font_size_override("font_size", 20)
+    name.add_theme_color_override("font_color", GOLD)
+    info.add_child(name)
+    var rank := Label.new()
+    rank.text = "AVENTURIER • NIVEAU %d" % sim.level
+    rank.add_theme_font_size_override("font_size", 9)
+    rank.add_theme_color_override("font_color", MUTED)
+    info.add_child(rank)
+    var divider := ColorRect.new()
+    divider.color = Color("#68553e")
+    divider.custom_minimum_size.y = 1
+    info.add_child(divider)
+    var details := Label.new()
+    details.text = "%d ans\n%s\n\nFOR  %d\nINT  %d\nAGI  %d" % [sim.age, sim.location, sim.strength, sim.intelligence, sim.agility]
+    details.add_theme_font_size_override("font_size", 12)
+    details.add_theme_color_override("font_color", CREAM)
+    details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    info.add_child(details)
+
+    var vitals := _panel()
+    page.add_child(vitals)
+    _section_title(vitals, "ÉTAT DU PERSONNAGE")
+    _stat_bar(vitals, "Vitalité", sim.health, Color("#bf6c72"))
+    _stat_bar(vitals, "Énergie", sim.energy, Color("#d7ad67"))
+    _stat_bar(vitals, "Expérience", sim.xp, Color("#79a8c8"), maxi(40, sim.level * 40))
+    var action_panel := _panel()
+    page.add_child(action_panel)
+    _section_title(action_panel, "QUE FAIS-TU MAINTENANT ?")
     var grid := GridContainer.new()
-    grid.columns = 3
-    grid.add_theme_constant_override("h_separation", 6)
-    grid.add_theme_constant_override("v_separation", 6)
-    root.add_child(grid)
-    _add_action(grid, "Étudier", "étudier")
-    _add_action(grid, "S'entraîner", "s'entraîner")
-    _add_action(grid, "Explorer", "explorer la région")
-    _add_action(grid, "Parler", "parler à Mira")
-    _add_action(grid, "Mission", "chercher une mission")
-    _add_action(grid, "Dormir", "dormir")
+    grid.columns = 2
+    grid.add_theme_constant_override("h_separation", 7)
+    grid.add_theme_constant_override("v_separation", 7)
+    action_panel.add_child(grid)
+    _action_button(grid, "📖  Étudier", "étudier")
+    _action_button(grid, "⚔  S'entraîner", "s'entraîner")
+    _action_button(grid, "🌲  Explorer", "explorer la région")
+    _action_button(grid, "💬  Parler à Mira", "parler à Mira")
+    _action_button(grid, "📜  Chercher une mission", "chercher une mission")
+    _action_button(grid, "🌙  Dormir", "dormir")
+    _action_button(grid, "🍲  Prendre un repas", "manger")
 
+    var custom := _panel()
+    page.add_child(custom)
+    _section_title(custom, "ACTION PERSONNALISÉE")
     action_input = LineEdit.new()
-    action_input.placeholder_text = "Décris librement ce que tu veux faire..."
-    action_input.custom_minimum_size.y = 43
-    action_input.add_theme_color_override("font_color", Color(TEXT))
-    action_input.add_theme_color_override("font_placeholder_color", Color(MUTED))
+    action_input.placeholder_text = "Décris ce que tu veux tenter..."
+    action_input.custom_minimum_size.y = 44
     action_input.add_theme_stylebox_override("normal", _input_style())
-    action_input.add_theme_stylebox_override("focus", _input_style(true))
-    root.add_child(action_input)
-    action_input.text_submitted.connect(_submit_custom)
+    action_input.add_theme_color_override("font_color", CREAM)
+    custom.add_child(action_input)
+    var go := Button.new()
+    go.text = "FAIRE CETTE ACTION  ›"
+    go.custom_minimum_size.y = 43
+    _style_button(go, true)
+    go.pressed.connect(_submit_custom)
+    custom.add_child(go)
 
-    var bottom := HBoxContainer.new()
-    root.add_child(bottom)
-    var do_button := Button.new()
-    do_button.text = "CONTINUER L'HISTOIRE  ›"
-    do_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    do_button.custom_minimum_size.y = 44
-    do_button.pressed.connect(func(): _submit_custom(action_input.text))
-    _style_button(do_button, true)
-    bottom.add_child(do_button)
+func _build_character() -> void:
+    var card := _panel(PANEL_2)
+    page.add_child(card)
+    _section_title(card, "IDENTITÉ")
+    _line(card, "Nom", sim.player_name)
+    _line(card, "Âge", "%d ans" % sim.age)
+    _line(card, "Niveau", str(sim.level))
+    _line(card, "Expérience", "%d XP" % sim.xp)
+    _line(card, "Réputation", str(sim.reputation))
+    _line(card, "Argent", "%d pièces" % sim.money)
 
-func _add_action(parent: GridContainer, label: String, action: String) -> void:
-    var button := Button.new()
-    button.text = label
-    button.custom_minimum_size = Vector2(0, 40)
-    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    button.pressed.connect(func(): sim.perform(action))
-    _style_button(button, false)
-    parent.add_child(button)
+    var stats := _panel()
+    page.add_child(stats)
+    _section_title(stats, "ATTRIBUTS")
+    _line(stats, "Force", str(sim.strength))
+    _line(stats, "Intelligence", str(sim.intelligence))
+    _line(stats, "Agilité", str(sim.agility))
+    _line(stats, "Vitalité", "%d / 100" % sim.health)
+    _line(stats, "Énergie", "%d / 100" % sim.energy)
 
-func _submit_custom(value: String) -> void:
-    if value.strip_edges().is_empty():
+    var inventory := _panel()
+    page.add_child(inventory)
+    _section_title(inventory, "INVENTAIRE")
+    for item in sim.inventory:
+        _line(inventory, "◇", item)
+
+    var people := _panel()
+    page.add_child(people)
+    _section_title(people, "PERSONNES RENCONTRÉES")
+    for person in sim.known_people:
+        _line(people, "◉", person)
+
+func _build_world() -> void:
+    var place := _panel(PANEL_2)
+    page.add_child(place)
+    _section_title(place, "POSITION ACTUELLE")
+    var loc := Label.new()
+    loc.text = sim.location
+    loc.add_theme_font_size_override("font_size", 20)
+    loc.add_theme_color_override("font_color", GOLD)
+    place.add_child(loc)
+    _line(place, "Objectif", sim.current_goal)
+    _line(place, "Date", "Année %d • %02d/%02d" % [sim.year, sim.month, sim.day])
+    var regions := _panel()
+    page.add_child(regions)
+    _section_title(regions, "CONTINENT D'ASTERIA")
+    _line(regions, "Village de départ", "Zone habitée • disponible")
+    _line(regions, "Sentier des anciennes pierres", "Région sauvage • découverte")
+    _line(regions, "Capitale royale", "À découvrir")
+    _line(regions, "Forêt des murmures", "À découvrir")
+    var info := _panel()
+    page.add_child(info)
+    _section_title(info, "LE MONDE CONTINUE DE VIVRE")
+    var desc := Label.new()
+    desc.text = "Les journées passent selon tes actions. Les habitants poursuivent leurs activités, les marchés changent et des événements peuvent apparaître au fil du temps."
+    desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    desc.add_theme_color_override("font_color", CREAM)
+    info.add_child(desc)
+
+func _build_journal() -> void:
+    var journal := _panel()
+    page.add_child(journal)
+    _section_title(journal, "CHRONIQUE PERSONNELLE")
+    if sim.history.is_empty():
+        _line(journal, "—", "Ton histoire est sur le point de commencer.")
+    else:
+        for entry in sim.history:
+            var label := Label.new()
+            label.text = entry
+            label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            label.add_theme_color_override("font_color", CREAM)
+            journal.add_child(label)
+            var sep := ColorRect.new()
+            sep.color = Color("#354155")
+            sep.custom_minimum_size.y = 1
+            journal.add_child(sep)
+
+func _animate_hero() -> void:
+    if not is_instance_valid(hero_art):
         return
-    sim.perform(value)
-    action_input.clear()
+    var tw := create_tween().set_loops()
+    tw.tween_property(hero_art, "position:y", 4.0, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    tw.tween_property(hero_art, "position:y", -4.0, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _action_button(parent: GridContainer, title: String, action: String) -> void:
+    var b := Button.new()
+    b.text = title
+    b.custom_minimum_size.y = 46
+    b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _style_button(b, false)
+    b.pressed.connect(func(): sim.perform(action))
+    parent.add_child(b)
+
+func _section_title(parent: Control, value: String) -> void:
+    var label := Label.new()
+    label.text = value
+    label.add_theme_font_size_override("font_size", 11)
+    label.add_theme_color_override("font_color", GOLD)
+    parent.add_child(label)
+
+func _line(parent: Control, key: String, value: String) -> void:
+    var row := HBoxContainer.new()
+    parent.add_child(row)
+    var k := Label.new()
+    k.text = key
+    k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    k.add_theme_color_override("font_color", MUTED)
+    row.add_child(k)
+    var v := Label.new()
+    v.text = value
+    v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    v.add_theme_color_override("font_color", CREAM)
+    row.add_child(v)
+
+func _stat_bar(parent: Control, label_text: String, value: int, fill: Color, max_value: int = 100) -> void:
+    var row := VBoxContainer.new()
+    parent.add_child(row)
+    var labels := HBoxContainer.new()
+    row.add_child(labels)
+    var name := Label.new()
+    name.text = label_text
+    name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    name.add_theme_color_override("font_color", MUTED)
+    labels.add_child(name)
+    var number := Label.new()
+    number.text = "%d / %d" % [value, max_value]
+    number.add_theme_color_override("font_color", CREAM)
+    labels.add_child(number)
+    var bar := ProgressBar.new()
+    bar.max_value = max_value
+    bar.value = value
+    bar.show_percentage = false
+    bar.custom_minimum_size.y = 8
+    bar.add_theme_stylebox_override("background", _flat_style("#30394a"))
+    bar.add_theme_stylebox_override("fill", _flat_style(fill))
+    row.add_child(bar)
+
+func _panel(color: Color = PANEL) -> PanelContainer:
+    var p := PanelContainer.new()
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.border_color = Color("#39465a")
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(10)
+    style.content_margin_left = 11
+    style.content_margin_right = 11
+    style.content_margin_top = 10
+    style.content_margin_bottom = 10
+    p.add_theme_stylebox_override("panel", style)
+    return p
+
+func _flat_style(color_value: Variant) -> StyleBoxFlat:
+    var s := StyleBoxFlat.new()
+    s.bg_color = color_value if color_value is Color else Color(color_value)
+    s.set_corner_radius_all(4)
+    return s
+
+func _input_style() -> StyleBoxFlat:
+    var s := StyleBoxFlat.new()
+    s.bg_color = Color("#0e1420")
+    s.border_color = Color("#59677d")
+    s.set_border_width_all(1)
+    s.set_corner_radius_all(7)
+    s.content_margin_left = 9
+    s.content_margin_right = 9
+    return s
+
+func _style_button(b: Button, primary: bool) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color("#76512e") if primary else Color("#202b3b")
+    normal.border_color = GOLD if primary else Color("#43536a")
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(7)
+    normal.content_margin_left = 7
+    normal.content_margin_right = 7
+    normal.content_margin_top = 7
+    normal.content_margin_bottom = 7
+    b.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate()
+    hover.bg_color = Color("#8a633b") if primary else Color("#2b3b51")
+    b.add_theme_stylebox_override("hover", hover)
+    b.add_theme_stylebox_override("pressed", hover)
+    b.add_theme_color_override("font_color", CREAM)
+    b.add_theme_font_size_override("font_size", 11)
+
+func _submit_custom() -> void:
+    if is_instance_valid(action_input) and not action_input.text.strip_edges().is_empty():
+        sim.perform(action_input.text)
+        action_input.clear()
 
 func _on_story(_text: String) -> void:
     _refresh()
 
 func _refresh() -> void:
-    if not is_instance_valid(clock_label):
-        return
-    clock_label.text = sim.clock_text()
-    stats_label.text = "%s  •  %d ans  •  Niveau %d  •  %d XP\nPV %d/100     Énergie %d/100     %d pièces\nFOR %d     INT %d     AGI %d     Réputation %d" % [sim.player_name, sim.age, sim.level, sim.xp, sim.health, sim.energy, sim.money, sim.strength, sim.intelligence, sim.agility, sim.reputation]
-    energy_bar.value = sim.energy
-    location_label.text = "%s\n[color=#d8ad68]Objectif :[/color] %s" % [sim.location, sim.current_goal]
-    var lines := ""
-    for entry in sim.history:
-        lines += "[color=#d8ad68]%s[/color]\n\n" % entry
-    story_box.text = lines
+    if is_instance_valid(clock_label):
+        clock_label.text = sim.clock_text()
+    if is_instance_valid(page):
+        _show_tab(active_tab)
 
 func _save() -> void:
-    if sim.save_game():
-        clock_label.text = sim.clock_text() + "  •  Partie sauvegardée"
-
-func _style_button(button: Button, primary: bool) -> void:
-    var base := "#6e4b2c" if primary else "#30251e"
-    var border := "#d8ad68" if primary else "#725332"
-    button.add_theme_stylebox_override("normal", _button_style(base, border))
-    button.add_theme_stylebox_override("hover", _button_style("#805a34", "#edc985"))
-    button.add_theme_stylebox_override("pressed", _button_style("#49321f", "#edc985"))
-    button.add_theme_color_override("font_color", Color("#fff1d9"))
-    button.add_theme_font_size_override("font_size", 11)
-
-func _panel_style(color_hex: String, border_hex: String) -> StyleBoxFlat:
-    var s := StyleBoxFlat.new()
-    s.bg_color = Color(color_hex)
-    s.border_color = Color(border_hex)
-    s.set_border_width_all(1)
-    s.set_corner_radius_all(8)
-    s.content_margin_left = 10
-    s.content_margin_right = 10
-    s.content_margin_top = 8
-    s.content_margin_bottom = 8
-    return s
-
-func _scene_style() -> StyleBoxFlat:
-    var s := _panel_style("#34251b", "#a17a4b")
-    s.bg_color = Color("#34251b")
-    s.border_width_left = 3
-    return s
-
-func _button_style(fill: String, border: String) -> StyleBoxFlat:
-    var s := StyleBoxFlat.new()
-    s.bg_color = Color(fill)
-    s.border_color = Color(border)
-    s.set_border_width_all(1)
-    s.set_corner_radius_all(6)
-    s.content_margin_left = 7
-    s.content_margin_right = 7
-    s.content_margin_top = 7
-    s.content_margin_bottom = 7
-    return s
-
-func _input_style(focused: bool = false) -> StyleBoxFlat:
-    return _panel_style("#1c1916", "#d8ad68" if focused else "#5a4631")
-
-func _bar_style(fill: String) -> StyleBoxFlat:
-    var s := StyleBoxFlat.new()
-    s.bg_color = Color(fill)
-    s.set_corner_radius_all(4)
-    return s
+    toast_label.text = "Partie sauvegardée" if sim.save_game() else "Erreur de sauvegarde"
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(sim):
