@@ -1,6 +1,7 @@
 extends Control
 
 const SimulatorScript = preload("res://scripts/life_simulator.gd")
+const LocalAIScript = preload("res://scripts/local_ai.gd")
 const HERO_TEXTURE = preload("res://assets/hero.webp")
 const GOLD = Color("#e4bd79")
 const CREAM = Color("#f1e8d9")
@@ -17,10 +18,19 @@ var active_tab := "Accueil"
 var hero_art: TextureRect
 var action_input: LineEdit
 var toast_label: Label
+var local_ai
+var ai_output: RichTextLabel
+var ai_input: LineEdit
+var ai_status: Label
+var ai_send: Button
 
 func _ready() -> void:
     sim = SimulatorScript.new()
     add_child(sim)
+    local_ai = LocalAIScript.new()
+    add_child(local_ai)
+    local_ai.status_changed.connect(_on_ai_status)
+    local_ai.answer_ready.connect(_on_ai_answer)
     sim.state_changed.connect(_refresh)
     sim.story_added.connect(_on_story)
     _build_shell()
@@ -113,7 +123,7 @@ func _build_shell() -> void:
     var nav := HBoxContainer.new()
     nav.add_theme_constant_override("separation", 5)
     shell.add_child(nav)
-    for tab in ["Accueil", "Personnage", "Monde", "Journal"]:
+    for tab in ["Accueil", "Personnage", "Monde", "Journal", "IA locale"]:
         var b := Button.new()
         b.text = tab
         b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -142,6 +152,8 @@ func _show_tab(tab: String) -> void:
             _build_world()
         "Journal":
             _build_journal()
+        "IA locale":
+            _build_ai()
 
 func _build_home() -> void:
     var hero_card := _panel(PANEL_2)
@@ -298,6 +310,89 @@ func _build_journal() -> void:
             sep.color = Color("#354155")
             sep.custom_minimum_size.y = 1
             journal.add_child(sep)
+
+
+func _build_ai() -> void:
+    var intro := _panel(PANEL_2)
+    page.add_child(intro)
+    _section_title(intro, "NARRATEUR INTELLIGENT • 100 % LOCAL")
+    var intro_text := Label.new()
+    intro_text.text = "Discute avec les habitants et décris librement tes actions. Le modèle tourne sur ton téléphone : aucune connexion Internet n'est utilisée pendant les conversations."
+    intro_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    intro_text.add_theme_color_override("font_color", CREAM)
+    intro.add_child(intro_text)
+    var status_card := _panel()
+    page.add_child(status_card)
+    ai_status = Label.new()
+    ai_status.text = "IA locale : chargement à la première utilisation."
+    ai_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ai_status.add_theme_color_override("font_color", GOLD)
+    status_card.add_child(ai_status)
+    var chat := _panel(PANEL_2)
+    page.add_child(chat)
+    ai_output = RichTextLabel.new()
+    ai_output.bbcode_enabled = true
+    ai_output.fit_content = true
+    ai_output.scroll_active = true
+    ai_output.custom_minimum_size.y = 210
+    ai_output.add_theme_color_override("default_color", CREAM)
+    ai_output.text = "[color=#e4bd79]Le narrateur[/color]\nLe monde d'Asteria attend tes décisions. Que souhaites-tu faire ?"
+    chat.add_child(ai_output)
+    var prompt_card := _panel()
+    page.add_child(prompt_card)
+    _section_title(prompt_card, "TON ACTION OU TON DIALOGUE")
+    ai_input = LineEdit.new()
+    ai_input.placeholder_text = "Ex. : Je demande à Mira ce qui l'inquiète..."
+    ai_input.custom_minimum_size.y = 46
+    ai_input.add_theme_stylebox_override("normal", _input_style())
+    ai_input.add_theme_color_override("font_color", CREAM)
+    prompt_card.add_child(ai_input)
+    ai_send = Button.new()
+    ai_send.text = "ENVOYER AU NARRATEUR  ›"
+    ai_send.custom_minimum_size.y = 44
+    _style_button(ai_send, true)
+    ai_send.pressed.connect(_send_to_ai)
+    prompt_card.add_child(ai_send)
+    var load_button := Button.new()
+    load_button.text = "CHARGER L'IA LOCALE"
+    load_button.custom_minimum_size.y = 40
+    _style_button(load_button, false)
+    load_button.pressed.connect(_load_ai)
+    prompt_card.add_child(load_button)
+
+func _load_ai() -> void:
+    ai_send.disabled = true
+    var err: Error = await local_ai.load_local_model()
+    ai_send.disabled = false
+    if err != OK:
+        _on_ai_status("IA indisponible : vérifie que le modèle et le moteur natif sont présents.")
+
+func _send_to_ai() -> void:
+    if ai_input.text.strip_edges().is_empty():
+        return
+    var prompt := ai_input.text.strip_edges()
+    ai_input.clear()
+    ai_output.append_text("\n\n[color=#e4bd79]Toi[/color]\n" + prompt + "\n\n[color=#e4bd79]Le narrateur[/color]\n")
+    ai_send.disabled = true
+    var world_state := "%s. Date : %s. Énergie : %d/100. Santé : %d/100. Argent : %d. Niveau : %d. Réputation : %d. Inventaire : %s. Personnes connues : %s. Derniers événements : %s" % [sim.location, sim.clock_text(), sim.energy, sim.health, sim.money, sim.level, sim.reputation, ", ".join(sim.inventory), ", ".join(sim.known_people), " | ".join(sim.history.slice(0, 3))]
+    var err: Error = local_ai.generate(prompt, world_state)
+    if err != OK:
+        ai_send.disabled = false
+        ai_output.append_text("[color=#bf6c72]Impossible de démarrer l'IA : %s[/color]" % error_string(err))
+
+func _on_ai_status(message: String) -> void:
+    if is_instance_valid(ai_status):
+        ai_status.text = message
+    if is_instance_valid(ai_send):
+        ai_send.disabled = local_ai.busy
+
+func _on_ai_answer(answer: String) -> void:
+    if is_instance_valid(ai_output):
+        ai_output.append_text(answer + "\n")
+    if is_instance_valid(ai_send):
+        ai_send.disabled = false
+    sim.add_story("Narration : " + answer)
+    sim.advance_minutes(10)
 
 func _animate_hero() -> void:
     if not is_instance_valid(hero_art):
