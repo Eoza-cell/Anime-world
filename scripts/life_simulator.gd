@@ -217,7 +217,7 @@ func load_game() -> bool:
     var cfg := ConfigFile.new()
     if cfg.load(save_path) != OK:
         return false
-    for key in ["player_name", "age", "year", "month", "day", "hour", "minute", "energy", "health", "money", "level", "xp", "strength", "intelligence", "agility", "reputation", "location", "current_goal"]:
+    for key in ["player_name", "origin", "life_path", "affinity", "temperament", "age", "year", "month", "day", "hour", "minute", "energy", "health", "money", "level", "xp", "strength", "intelligence", "agility", "reputation", "location", "current_goal"]:
         if cfg.has_section_key("player", key):
             set(key, cfg.get_value("player", key))
     history.assign(cfg.get_value("world", "history", []))
