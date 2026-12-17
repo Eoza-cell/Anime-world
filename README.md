@@ -10,7 +10,13 @@ Anime World devient un simulateur de vie et d'aventure textuel, illustré progre
 - Caractéristiques, expérience, niveaux, argent, réputation, inventaire et personnages rencontrés.
 - Narrateur IA local basé sur llama.cpp et un modèle GGUF compact, avec dialogues libres et contexte du monde.
 - Le modèle Qwen2.5-0.5B-Instruct quantifié Q3_K_S est intégré à l'APK (environ 338 Mo supplémentaires) pour jouer hors ligne après installation.
-- Sauvegarde locale automatique à la fermeture et bouton de sauvegarde.
+- Création du personnage : 6 origines, 8 voies, 9 affinités, 7 tempéraments et 6 objectifs, enregistrés localement.
+- Galerie illustrée avec personnages animés image par image et quatre décors originaux, intégrés sans téléchargement réseau.
+- Activités supplémentaires : cours, marché, guilde, méditation, artisanat, rencontres et voyages vers plusieurs destinations.
+- Sauvegarde locale des choix du personnage, de l'inventaire, des relations et de la progression.
+
+## Ressources visuelles
+Les illustrations originales sont stockées dans `assets/` : portraits WebP, quatre poses animées du héros, scènes de temple et un GIF de prévisualisation. Dans l'application, le personnage est animé image par image avec des textures WebP pour une meilleure compatibilité avec Godot Android.
 
 ## Tester sur Android
 1. Ouvrir **Actions** dans le dépôt.
