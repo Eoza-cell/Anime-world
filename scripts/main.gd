@@ -2,7 +2,9 @@ extends Control
 
 const SimulatorScript = preload("res://scripts/life_simulator.gd")
 const LocalAIScript = preload("res://scripts/local_ai.gd")
-const HERO_TEXTURE = preload("res://assets/hero.webp")
+const HERO_TEXTURE = preload("res://assets/hero_portrait.webp")
+const SCENE_MOON = preload("res://assets/moon_temple.webp")
+const SCENE_RITUAL = preload("res://assets/crimson_ritual.webp")
 const GOLD = Color("#e4bd79")
 const CREAM = Color("#f1e8d9")
 const MUTED = Color("#a99b89")
@@ -24,6 +26,9 @@ var ai_input: LineEdit
 var ai_status: Label
 var ai_send: Button
 var ai_transcript := ""
+var gallery_art: TextureRect
+var gallery_caption: Label
+var gallery_index := 0
 
 func _ready() -> void:
     sim = SimulatorScript.new()
@@ -121,14 +126,16 @@ func _build_shell() -> void:
     page.add_theme_constant_override("separation", 10)
     scroll.add_child(page)
 
-    var nav := HBoxContainer.new()
-    nav.add_theme_constant_override("separation", 5)
+    var nav := GridContainer.new()
+    nav.columns = 4
+    nav.add_theme_constant_override("h_separation", 5)
+    nav.add_theme_constant_override("v_separation", 5)
     shell.add_child(nav)
-    for tab in ["Accueil", "Personnage", "Monde", "Journal", "IA locale"]:
+    for tab in ["Accueil", "Personnage", "Monde", "Journal", "IA locale", "Galerie", "Création"]:
         var b := Button.new()
         b.text = tab
         b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        b.custom_minimum_size.y = 44
+        b.custom_minimum_size.y = 40
         _style_button(b, false)
         b.pressed.connect(_show_tab.bind(tab))
         nav.add_child(b)
@@ -155,6 +162,10 @@ func _show_tab(tab: String) -> void:
             _build_journal()
         "IA locale":
             _build_ai()
+        "Galerie":
+            _build_gallery()
+        "Création":
+            _build_creation()
 
 func _build_home() -> void:
     var hero_card := _panel(PANEL_2)
@@ -164,7 +175,7 @@ func _build_home() -> void:
     hero_card.add_child(hero_row)
 
     hero_art = TextureRect.new()
-    hero_art.texture = HERO_TEXTURE
+    hero_art.texture = _make_hero_animation()
     hero_art.custom_minimum_size = Vector2(118, 174)
     hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -396,6 +407,138 @@ func _on_ai_answer(answer: String) -> void:
         ai_send.disabled = false
     sim.add_story("Narration : " + answer)
     sim.advance_minutes(10)
+
+
+func _make_hero_animation() -> Texture2D:
+    var animation := AnimatedTexture.new()
+    animation.frames = 4
+    animation.fps = 4.0
+    animation.set_frame_texture(0, preload("res://assets/hero_frame_0.webp"))
+    animation.set_frame_texture(1, preload("res://assets/hero_frame_1.webp"))
+    animation.set_frame_texture(2, preload("res://assets/hero_frame_2.webp"))
+    animation.set_frame_texture(3, preload("res://assets/hero_frame_3.webp"))
+    return animation
+
+func _build_gallery() -> void:
+    var hero_card := _panel(PANEL_2)
+    page.add_child(hero_card)
+    _section_title(hero_card, "PERSONNAGE • ANIMATION EN BOUCLE")
+    var animated_hero := TextureRect.new()
+    animated_hero.texture = _make_hero_animation()
+    animated_hero.custom_minimum_size = Vector2(0, 230)
+    animated_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    animated_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    hero_card.add_child(animated_hero)
+    var hero_note := Label.new()
+    hero_note.text = "Héros original • quatre poses animées • style dark fantasy"
+    hero_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hero_note.add_theme_color_override("font_color", MUTED)
+    hero_card.add_child(hero_note)
+
+    var scene_card := _panel()
+    page.add_child(scene_card)
+    _section_title(scene_card, "DÉCORS & SCÈNES")
+    gallery_art = TextureRect.new()
+    gallery_art.texture = SCENE_MOON
+    gallery_art.custom_minimum_size = Vector2(0, 178)
+    gallery_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    gallery_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    scene_card.add_child(gallery_art)
+    gallery_caption = Label.new()
+    gallery_caption.text = "Temple de la lune rouge"
+    gallery_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    gallery_caption.add_theme_color_override("font_color", GOLD)
+    scene_card.add_child(gallery_caption)
+    var choices := GridContainer.new()
+    choices.columns = 2
+    choices.add_theme_constant_override("h_separation", 6)
+    choices.add_theme_constant_override("v_separation", 6)
+    scene_card.add_child(choices)
+    _gallery_button(choices, "Temple nocturne", 0)
+    _gallery_button(choices, "Rituel écarlate", 1)
+    _gallery_button(choices, "Nuit profonde", 2)
+    _gallery_button(choices, "Éveil du pouvoir", 3)
+    var note := Label.new()
+    note.text = "Les images sont embarquées dans le jeu : aucune connexion nécessaire."
+    note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    note.add_theme_color_override("font_color", MUTED)
+    scene_card.add_child(note)
+
+func _gallery_button(parent: GridContainer, caption: String, index: int) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size.y = 42
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _style_button(button, false)
+    button.pressed.connect(_select_gallery_scene.bind(index))
+    parent.add_child(button)
+
+func _select_gallery_scene(index: int) -> void:
+    gallery_index = index
+    var textures: Array[Texture2D] = [
+        SCENE_MOON,
+        SCENE_RITUAL,
+        preload("res://assets/night_temple.webp"),
+        preload("res://assets/red_moon_cliff.webp")
+    ]
+    var captions := ["Temple de la lune rouge", "Rituel des flammes", "Académie sous la nuit", "Le promontoire de l'éveil"]
+    if not is_instance_valid(gallery_art):
+        return
+    var tween := create_tween()
+    tween.tween_property(gallery_art, "modulate:a", 0.0, 0.12)
+    tween.tween_callback(func():
+        gallery_art.texture = textures[index]
+        gallery_caption.text = captions[index]
+    )
+    tween.tween_property(gallery_art, "modulate:a", 1.0, 0.2)
+    gallery_art.scale = Vector2(0.97, 0.97)
+    var zoom := create_tween()
+    zoom.tween_property(gallery_art, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _build_creation() -> void:
+    var intro := _panel(PANEL_2)
+    page.add_child(intro)
+    _section_title(intro, "FAÇONNE TON PROPRE PERSONNAGE")
+    var description := Label.new()
+    description.text = "Choisis ton origine, ta voie, ton affinité et ton tempérament. Ces choix définissent le point de départ de ton histoire."
+    description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    description.add_theme_color_override("font_color", CREAM)
+    intro.add_child(description)
+
+    var origin := _choice_panel("ORIGINE", ["Humain", "Demi-esprit", "Elfe ancien", "Sang démoniaque", "Héritier draconique", "Âme réincarnée"])
+    page.add_child(origin.get_meta("choice_panel"))
+    var path := _choice_panel("VOIE", ["Élève d'académie", "Épéiste errant", "Mage runique", "Guérisseur", "Invocateur", "Artisan", "Marchand", "Explorateur"])
+    page.add_child(path.get_meta("choice_panel"))
+    var affinity := _choice_panel("AFFINITÉ", ["Feu", "Eau", "Foudre", "Vent", "Terre", "Ombre", "Lumière", "Néant", "Aucune"])
+    page.add_child(affinity.get_meta("choice_panel"))
+    var nature := _choice_panel("TEMPÉRAMENT", ["Calme", "Audacieux", "Stratège", "Curieux", "Solitaire", "Protecteur", "Imprévisible"])
+    page.add_child(nature.get_meta("choice_panel"))
+    var goal := _choice_panel("GRAND OBJECTIF", ["Devenir le plus grand aventurier", "Découvrir les secrets du monde", "Fonder une guilde", "Maîtriser une magie oubliée", "Vivre une vie paisible", "Changer le destin d'un royaume"])
+    page.add_child(goal.get_meta("choice_panel"))
+
+    var validate := Button.new()
+    validate.text = "CONFIRMER MON DESTIN"
+    validate.custom_minimum_size.y = 48
+    _style_button(validate, true)
+    validate.pressed.connect(func():
+        var summary := "Création : %s • %s • Affinité %s • %s. Objectif : %s." % [origin.get_item_text(origin.selected), path.get_item_text(path.selected), affinity.get_item_text(affinity.selected), nature.get_item_text(nature.selected), goal.get_item_text(goal.selected)]
+        sim.current_goal = goal.get_item_text(goal.selected)
+        sim.add_story(summary)
+        _show_tab("Personnage")
+    )
+    page.add_child(validate)
+
+func _choice_panel(title_text: String, options: Array) -> OptionButton:
+    var card := _panel()
+    _section_title(card, title_text)
+    var picker := OptionButton.new()
+    picker.custom_minimum_size.y = 42
+    picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    for option in options:
+        picker.add_item(option)
+    card.add_child(picker)
+    picker.set_meta("choice_panel", card)
+    return picker
 
 func _animate_hero() -> void:
     if not is_instance_valid(hero_art):
