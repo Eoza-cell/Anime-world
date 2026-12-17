@@ -6,6 +6,10 @@ signal story_added(text: String)
 
 var save_path := "user://anime_world_life.cfg"
 var player_name := "Eoza"
+var origin := "Humain"
+var life_path := "Élève d’académie"
+var affinity := "Aucune"
+var temperament := "Curieux"
 var age := 16
 var year := 1
 var month := 1
@@ -74,6 +78,65 @@ func perform(action: String) -> void:
         add_story("Tu prends le temps de te reposer. Le monde continue de vivre pendant ton sommeil.")
         advance_minutes(480)
         energy = 100
+    elif _has_any(a, ["cours", "classe", "leçon", "lecon", "académie", "academie"]):
+        energy = maxi(0, energy - 10)
+        intelligence += 1
+        xp += 10
+        add_story("Tu suis un cours à l'académie. Une nouvelle notion éclaire ta compréhension du monde.")
+        advance_minutes(90)
+    elif _has_any(a, ["marché", "marche", "acheter", "boutique", "vendre"]):
+        if money >= 15:
+            money -= 15
+            var goods := ["Carte ancienne", "Carnet de voyage", "Ingrédients rares", "Accessoire porte-bonheur"]
+            var item: String = goods[rng.randi_range(0, goods.size() - 1)]
+            inventory.append(item)
+            add_story("Tu explores les étals du marché et achètes : %s." % item)
+        else:
+            add_story("Tu visites le marché, mais tu préfères garder tes économies.")
+        advance_minutes(45)
+    elif _has_any(a, ["guilde", "contrat", "tableau des missions"]):
+        energy = maxi(0, energy - 8)
+        reputation += 1
+        xp += 10
+        current_goal = "Accomplir une mission de guilde"
+        add_story("Tu consultes le tableau de la guilde. Plusieurs contrats et demandes d'aide sont affichés.")
+        advance_minutes(60)
+    elif _has_any(a, ["médit", "medit", "respir", "contempler"]):
+        energy = mini(100, energy + 12)
+        add_story("Tu prends un moment pour méditer et retrouver ton calme.")
+        advance_minutes(40)
+    elif _has_any(a, ["artisan", "fabriquer", "artisanat", "créer un objet"]):
+        energy = maxi(0, energy - 7)
+        money = maxi(0, money - 5)
+        xp += 12
+        inventory.append("Création artisanale")
+        add_story("Tu passes du temps à fabriquer un objet simple. Ton savoir-faire progresse.")
+        advance_minutes(120)
+    elif _has_any(a, ["social", "inviter", "ami", "renforcer un lien"]):
+        reputation += 1
+        if not known_people.has("Kael — voyageur"):
+            known_people.append("Kael — voyageur")
+        add_story("Tu partages un moment avec les habitants. Une nouvelle connaissance, Kael, se présente.")
+        advance_minutes(60)
+    elif _has_any(a, ["voyager vers la capitale", "capitale royale"]):
+        location = "Capitale royale"
+        energy = maxi(0, energy - 18)
+        add_story("Après plusieurs heures de route, tu arrives dans la capitale. Les avenues sont animées et les guildes recrutent.")
+        advance_minutes(240)
+    elif _has_any(a, ["forêt des murmures", "foret des murmures"]):
+        location = "Forêt des murmures"
+        energy = maxi(0, energy - 14)
+        add_story("Tu rejoins la lisière de la Forêt des murmures. Des lucioles éclairent les sentiers.")
+        advance_minutes(180)
+    elif _has_any(a, ["académie royale", "école des arcanes"]):
+        location = "Académie royale"
+        add_story("Tu arrives devant une vaste académie où les élèves étudient différentes disciplines.")
+        advance_minutes(150)
+    elif _has_any(a, ["ruines anciennes", "anciennes ruines"]):
+        location = "Ruines anciennes"
+        energy = maxi(0, energy - 16)
+        add_story("Tu découvres des ruines couvertes de symboles anciens. Leur histoire reste mystérieuse.")
+        advance_minutes(210)
     elif _has_any(a, ["étud", "etud", "livre", "lire", "apprend"]):
         if energy < 8:
             add_story("Tu es trop fatigué pour étudier efficacement. Un peu de repos serait préférable.")
@@ -143,7 +206,7 @@ func add_story(text: String) -> void:
 
 func save_game() -> bool:
     var cfg := ConfigFile.new()
-    for key in ["player_name", "age", "year", "month", "day", "hour", "minute", "energy", "health", "money", "level", "xp", "strength", "intelligence", "agility", "reputation", "location", "current_goal"]:
+    for key in ["player_name", "origin", "life_path", "affinity", "temperament", "age", "year", "month", "day", "hour", "minute", "energy", "health", "money", "level", "xp", "strength", "intelligence", "agility", "reputation", "location", "current_goal"]:
         cfg.set_value("player", key, get(key))
     cfg.set_value("world", "history", history)
     cfg.set_value("world", "inventory", inventory)
