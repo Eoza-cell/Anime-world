@@ -175,7 +175,8 @@ func _build_home() -> void:
     hero_card.add_child(hero_row)
 
     hero_art = TextureRect.new()
-    hero_art.texture = _make_hero_animation()
+    hero_art.texture = HERO_TEXTURE
+    _animate_character(hero_art)
     hero_art.custom_minimum_size = Vector2(118, 174)
     hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -409,22 +410,28 @@ func _on_ai_answer(answer: String) -> void:
     sim.advance_minutes(10)
 
 
-func _make_hero_animation() -> Texture2D:
-    var animation := AnimatedTexture.new()
-    animation.frames = 4
-    animation.fps = 4.0
-    animation.set_frame_texture(0, preload("res://assets/hero_frame_0.webp"))
-    animation.set_frame_texture(1, preload("res://assets/hero_frame_1.webp"))
-    animation.set_frame_texture(2, preload("res://assets/hero_frame_2.webp"))
-    animation.set_frame_texture(3, preload("res://assets/hero_frame_3.webp"))
-    return animation
+func _animate_character(target: TextureRect) -> void:
+    var frames: Array[Texture2D] = [
+        preload("res://assets/hero_frame_0.webp"),
+        preload("res://assets/hero_frame_1.webp"),
+        preload("res://assets/hero_frame_2.webp"),
+        preload("res://assets/hero_frame_3.webp")
+    ]
+    var animation := create_tween().set_loops()
+    for frame in frames:
+        animation.tween_callback(func():
+            if is_instance_valid(target):
+                target.texture = frame
+        )
+        animation.tween_interval(0.18)
 
 func _build_gallery() -> void:
     var hero_card := _panel(PANEL_2)
     page.add_child(hero_card)
     _section_title(hero_card, "PERSONNAGE • ANIMATION EN BOUCLE")
     var animated_hero := TextureRect.new()
-    animated_hero.texture = _make_hero_animation()
+    animated_hero.texture = HERO_TEXTURE
+    _animate_character(animated_hero)
     animated_hero.custom_minimum_size = Vector2(0, 230)
     animated_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     animated_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
