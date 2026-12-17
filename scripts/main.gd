@@ -419,11 +419,12 @@ func _animate_character(target: TextureRect) -> void:
     ]
     var animation := create_tween().set_loops()
     for frame in frames:
-        animation.tween_callback(func():
-            if is_instance_valid(target):
-                target.texture = frame
-        )
+        animation.tween_callback(_set_character_frame.bind(target, frame))
         animation.tween_interval(0.18)
+
+func _set_character_frame(target: TextureRect, frame: Texture2D) -> void:
+    if is_instance_valid(target):
+        target.texture = frame
 
 func _build_gallery() -> void:
     var hero_card := _panel(PANEL_2)
